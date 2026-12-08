@@ -6,7 +6,7 @@
 <title>Sıfır Atık • TÜBİTAK 4008</title>
 <!-- Yapay Zeka (MobileNet) Kütüphaneleri -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -439,97 +439,48 @@ function captureSnapshot() {
 /* =========================================================
    YAPAY ZEKA (MOBILENET) ENTEGRASYONU
    ========================================================= */
-let mobilenetModel = null;
+const TM_MODEL_URL = 'BURAYA_KOPYALADIGIN_LINKI_YAPISTIR';
+let tmModel = null;
 
-async function loadMobileNetModel() {
-  if (!mobilenetModel && window.mobilenet) {
+async function loadTMModel() {
+  if (!tmModel) {
     try {
-      console.log("Yapay Zeka modeli yükleniyor...");
-      mobilenetModel = await mobilenet.load();
-      console.log("✅ Yapay zeka hazır!");
-    } catch (e) {
-      console.warn("Model yüklenemedi:", e);
-    }
+      const modelURL = TM_MODEL_URL.replace(/\/$/, '') + '/model.json';
+      const metadataURL = TM_MODEL_URL.replace(/\/$/, '') + '/metadata.json';
+      tmModel = await tmImage.load(modelURL, metadataURL);
+      console.log('✅ Kendi modelimiz yüklendi!');
+    } catch (err) { console.error('Model yüklenemedi:', err); }
   }
 }
 
-const RECYCLABLE_PRODUCTS = [
-  { name: 'Pet şişe',        emoji: '🥤' },
-  { name: 'Kağıt',           emoji: '📄' },
-  { name: 'Cam kavanoz',     emoji: '🫙' },
-  { name: 'Konserve kutusu', emoji: '🥫' },
-  { name: 'Karton kutu',     emoji: '📦' },
-];
-const OTHER_PRODUCTS = [
-  { name: 'Kirli peçete', emoji: '🧻' },
-  { name: 'Muz kabuğu',   emoji: '🍌' },
-  { name: 'Yemek artığı', emoji: '🍎' },
-  { name: 'Islak mendil', emoji: '🧴' },
-];
+const RECYCLABLE_PRODUCTS = [ /* eski liste burada kalsın */ ];
+const OTHER_PRODUCTS = [ /* eski liste burada kalsın */ ];
 
 async function classifyProduct(dataUrl) {
-  await loadMobileNetModel();
-
-  if (!mobilenetModel) {
-    // Model yüklenemezse güvenli liman (Demo)
-    await new Promise(r => setTimeout(r, 1000));
-    return { type: 'other', product: OTHER_PRODUCTS[0], dataUrl };
-  }
+  await loadTMModel();
 
   const img = new Image();
   img.src = dataUrl;
   await new Promise((resolve) => { img.onload = resolve; });
 
-  // Yapay Zekaya Sor
-  const predictions = await mobilenetModel.classify(img);
-  console.log("Yapay Zeka Ne Görüyor?:", predictions);
+  // Yapay zekaya sor
+  const predictions = await tmModel.predict(img);
+  console.log("Tahminler:", predictions);
 
-  // En yüksek ihtimalli 3 tahmini al
-  const topPreds = predictions.slice(0, 3).map(p => p.className.toLowerCase());
+  // En yüksek ihtimalli sınıfı bul (recyclable veya other)
+  const topPrediction = predictions.reduce((a, b) => a.probability > b.probability ? a : b);
   
-  // Geri dönüşüm kelimeleri listesi
-    const recyclableKeywords = ['bottle', 'water', 'can', 'tin', 'paper', 'cardboard', 'box', 'glass', 'plastic', 'cup', 'packet'];
-  const otherKeywords = ['pencil', 'pen', 'tissue', 'napkin', 'towel', 'bag', 'wrapper', 'food', 'banana', 'rubber', 'eraser', 'wood'];
-  
-  let type = 'other'; // Varsayılan çöp
-  
-  for (let pred of topPreds) {
-    // Eğer geri dönüşüm kelimesiyse
-    if (recyclableKeywords.some(kw => pred.includes(kw))) {
-      type = 'recyclable';
-      break;
-    }
-    // Eğer çöp olduğu kesin olan bir kelimeyse
-    if (otherKeywords.some(kw => pred.includes(kw))) {
-      type = 'other';
-      break;
-    }
-  }
-    // Yapay zekanın gördüğü İngilizce kelimeyi al (örn: "pencil")
-  let detectedName = topPreds[0]; 
-  
-  // Küçük bir sözlük ile İngilizce'den Türkçe'ye çevirelim
-  const dictionary = {
-    'pencil': 'Kalem', 'pen': 'Tükenmez Kalem', 'bottle': 'Pet Şişe', 
-    'water bottle': 'Su Şişesi', 'tissue': 'Peçete', 'paper towel': 'Kağıt Havlu',
-    'cup': 'Karton Bardak', 'paper': 'Kağıt', 'box': 'Karton Kutu',
-    'plastic bag': 'Poşet', 'banana': 'Muz', 'food': 'Yemek Artığı',
-    'packet': 'Ambalaj', 'can': 'Kutu', 'glass': 'Cam Şişe'
-  };
+  const type = topPrediction.className; // 'recyclable' veya 'other'
 
-  // Eğer sözlükte varsa Türkçesini, yoksa İngilizcesini yaz
-  let productName = dictionary[detectedName] || detectedName; 
-  
-  // Ürün objesini oluştur
-  const product = { 
-    name: productName, 
-    emoji: type === 'recyclable' ? '♻️' : '🗑️' 
-  };
+  // Ekranda rastgele bir isim göstermek yerine, gerçek ürün adını 
+  // (istersen kendi çektiğin fotoğrafın adını) kullanabilirsin.
+  // Şimdilik listelerden seçmeye devam ediyoruz.
+  const list = type === 'recyclable' ? RECYCLABLE_PRODUCTS : OTHER_PRODUCTS;
+  const product = list[Math.floor(Math.random() * list.length)];
 
-  await new Promise(r => setTimeout(r, 1000));
+  await new Promise(r => setTimeout(r, 1000)); // Analiz animasyonu
   return { type, product, dataUrl };
 }
-
 /* =========================================================
    OYUN AKIŞI
    ========================================================= */

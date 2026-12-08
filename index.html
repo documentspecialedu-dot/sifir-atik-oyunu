@@ -505,8 +505,26 @@ async function classifyProduct(dataUrl) {
       break;
     }
   }
-  const list = type === 'recyclable' ? RECYCLABLE_PRODUCTS : OTHER_PRODUCTS;
-  const product = list[Math.floor(Math.random() * list.length)];
+    // Yapay zekanın gördüğü İngilizce kelimeyi al (örn: "pencil")
+  let detectedName = topPreds[0]; 
+  
+  // Küçük bir sözlük ile İngilizce'den Türkçe'ye çevirelim
+  const dictionary = {
+    'pencil': 'Kalem', 'pen': 'Tükenmez Kalem', 'bottle': 'Pet Şişe', 
+    'water bottle': 'Su Şişesi', 'tissue': 'Peçete', 'paper towel': 'Kağıt Havlu',
+    'cup': 'Karton Bardak', 'paper': 'Kağıt', 'box': 'Karton Kutu',
+    'plastic bag': 'Poşet', 'banana': 'Muz', 'food': 'Yemek Artığı',
+    'packet': 'Ambalaj', 'can': 'Kutu', 'glass': 'Cam Şişe'
+  };
+
+  // Eğer sözlükte varsa Türkçesini, yoksa İngilizcesini yaz
+  let productName = dictionary[detectedName] || detectedName; 
+  
+  // Ürün objesini oluştur
+  const product = { 
+    name: productName, 
+    emoji: type === 'recyclable' ? '♻️' : '🗑️' 
+  };
 
   await new Promise(r => setTimeout(r, 1000));
   return { type, product, dataUrl };

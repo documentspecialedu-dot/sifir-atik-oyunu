@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Sıfır Atık • TÜBİTAK 4008</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@latest"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -474,20 +476,17 @@ const TM_MODEL_URL = ''; // Teachable Machine URL'sini buraya yapıştırın
 let FORCE_TYPE = null;
 window.setForceType = t => { FORCE_TYPE = t; console.log('Zorlanan tür:', t); };
 
-let tmModel = null;
-async function loadTMModel() {
-  if (!TM_MODEL_URL || !window.tmImage) return;
-  try {
-    const modelURL    = TM_MODEL_URL.replace(/\/$/, '') + '/model.json';
-    const metadataURL = TM_MODEL_URL.replace(/\/$/, '') + '/metadata.json';
-    tmModel = await tmImage.load(modelURL, metadataURL);
-    console.log('✅ Model yüklendi. Sınıf:', tmModel.getTotalClasses());
-  } catch (err) {
-    console.warn('❌ Model yüklenemedi, demo modu:', err);
-    tmModel = null;
+ // --- HAZIR YAPAY ZEKA (MOBILENET) KODU ---
+let mobilenetModel = null;
+async function loadMobileNetModel() {
+  if (!mobilenetModel) {
+    console.log("Yapay zeka modeli yükleniyor, lütfen bekleyin...");
+    mobilenetModel = await mobilenet.load();
+    console.log("✅ Yapay zeka hazır!");
   }
 }
 
+// Aşağıdaki iki listeyi SAKIN SİLME! Ekranda isim ve emoji çıkması için onlar lazım.
 const RECYCLABLE_PRODUCTS = [
   { name: 'Pet şişe',        emoji: '🥤' },
   { name: 'Kağıt',           emoji: '📄' },
@@ -503,6 +502,43 @@ const OTHER_PRODUCTS = [
 ];
 
 async function classifyProduct(dataUrl) {
+  // Modeli yükle
+  await loadMobileNetModel();
+
+  // Çekilen fotoğrafı modele hazırla
+  const img = new Image();
+  img.src = dataUrl;
+  await new Promise((resolve) => { img.onload = resolve; });
+
+  // Yapay zekaya fotoğrafı incelet
+  const predictions = await mobilenetModel.classify(img);
+  console.log("Yapay Zeka Objeyi Ne Olarak Gördü?:", predictions);
+
+  // En yüksek ihtimalli 3 tahmini al
+  const topPreds = predictions.slice(0, 3).map(p => p.className.toLowerCase());
+  
+  // Kelime Eşleştirme Mantığı
+  const recyclableKeywords = ['bottle', 'water', 'can', 'tin', 'paper', 'cardboard', 'box', 'glass', 'plastic', 'cup'];
+  
+  let type = 'other'; // Eğer eşleşmezse çöp kutusuna at
+  
+  for (let pred of topPreds) {
+    if (recyclableKeywords.some(kw => pred.includes(kw))) {
+      type = 'recyclable'; // Eşleşme varsa mavi kutu
+      break;
+    }
+  }
+
+  // Rastgele ürün seç (Ekranda görünmesi için)
+  const list = type === 'recyclable' ? RECYCLABLE_PRODUCTS : OTHER_PRODUCTS;
+  const product = list[Math.floor(Math.random() * list.length)];
+
+  // Analiz animasyonu için 1 saniye bekle
+  await new Promise(r => setTimeout(r, 1000));
+
+  return { type, product, dataUrl };
+}
+// --- HAZIR YAPAY ZEKA KODU BİTTİ ---{
   if (tmModel) {
     try {
       const img = new Image();
@@ -708,7 +744,6 @@ function launchConfetti() {
 document.getElementById('btnStart').addEventListener('click', () => {
   console.log('▶ BAŞLA tıklandı');
   startGame();                                   // senkron başlar
-  loadTMModel().catch(e => console.warn(e));     // arka planda
 });
 document.getElementById('btnCapture').addEventListener('click', handleCapture);
 document.getElementById('binBlue').addEventListener('click', () => handleAnswer('recyclable'));

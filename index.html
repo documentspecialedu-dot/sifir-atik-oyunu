@@ -488,17 +488,23 @@ async function classifyProduct(dataUrl) {
   const topPreds = predictions.slice(0, 3).map(p => p.className.toLowerCase());
   
   // Geri dönüşüm kelimeleri listesi
-  const recyclableKeywords = ['bottle', 'water', 'can', 'tin', 'paper', 'cardboard', 'box', 'glass', 'plastic', 'cup', 'packet'];
+    const recyclableKeywords = ['bottle', 'water', 'can', 'tin', 'paper', 'cardboard', 'box', 'glass', 'plastic', 'cup', 'packet'];
+  const otherKeywords = ['pencil', 'pen', 'tissue', 'napkin', 'towel', 'bag', 'wrapper', 'food', 'banana', 'rubber', 'eraser', 'wood'];
   
   let type = 'other'; // Varsayılan çöp
   
   for (let pred of topPreds) {
+    // Eğer geri dönüşüm kelimesiyse
     if (recyclableKeywords.some(kw => pred.includes(kw))) {
       type = 'recyclable';
       break;
     }
+    // Eğer çöp olduğu kesin olan bir kelimeyse
+    if (otherKeywords.some(kw => pred.includes(kw))) {
+      type = 'other';
+      break;
+    }
   }
-
   const list = type === 'recyclable' ? RECYCLABLE_PRODUCTS : OTHER_PRODUCTS;
   const product = list[Math.floor(Math.random() * list.length)];
 
